@@ -482,6 +482,14 @@ class MahasiswaController extends Controller
             ->selectRaw('COUNT(*) as c, COALESCE(SUM(id), 0) as s, COALESCE(SUM(CASE WHEN foto IS NOT NULL THEN 1 ELSE 0 END), 0) as fc, MAX(updated_at) as m')
             ->first();
 
+        $proposalSubAgg = DB::table('proposal_submissions')
+            ->selectRaw('COUNT(*) as c, COALESCE(MAX(id), 0) as m, MAX(updated_at) as u')
+            ->first();
+
+        $proposalRevAgg = DB::table('proposal_reviews')
+            ->selectRaw('COUNT(*) as c, COALESCE(MAX(id), 0) as m, MAX(updated_at) as u')
+            ->first();
+
         $memberAgg = DB::table('kelompok_members')
             ->selectRaw('COUNT(*) as c, COALESCE(SUM(id), 0) as s, MAX(updated_at) as m')
             ->first();
@@ -514,6 +522,12 @@ class MahasiswaController extends Controller
             $kelompokAgg->s ?? 0,
             $kelompokAgg->fc ?? 0,
             $kelompokAgg->m ?? '',
+            $proposalSubAgg->c ?? 0,
+            $proposalSubAgg->m ?? 0,
+            $proposalSubAgg->u ?? '',
+            $proposalRevAgg->c ?? 0,
+            $proposalRevAgg->m ?? 0,
+            $proposalRevAgg->u ?? '',
             $memberAgg->c ?? 0,
             $memberAgg->s ?? 0,
             $memberAgg->m ?? '',
@@ -642,6 +656,9 @@ class MahasiswaController extends Controller
                     ->orderBy('created_at', 'desc')
                     ->with('pendaftaran');
             },
+            'kelompok.proposalSubmissions.uploader',
+            'kelompok.proposalSubmissions.reviews',
+            'kelompok.proposalReviews',
         ])->where('pendaftaran_id', $mahasiswa->id)->first();
 
         $myKelompok = $myMembership?->kelompok;

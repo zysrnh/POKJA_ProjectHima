@@ -1977,6 +1977,30 @@
             flushPendingKelompokUpdate();
         }
 
+        // Toggle Inline Form Upload Draft Proposal PKM (Khusus Ketua)
+        function toggleUploadProposal() {
+            const box = document.getElementById('proposal-upload-box');
+            if (!box) return;
+            const opening = box.classList.contains('hidden');
+            box.classList.toggle('hidden');
+            if (opening) {
+                replayBoxSnap(box);
+            }
+            flushPendingKelompokUpdate();
+        }
+
+        function previewProposalFileName(input) {
+            const label = document.getElementById('proposal-file-preview-label');
+            if (!label) return;
+            const file = input?.files && input.files[0];
+            if (!file) {
+                label.textContent = 'Otomatis tersimpan ke server dan folder Google Drive panitia.';
+                return;
+            }
+            const mb = (file.size / (1024 * 1024)).toFixed(2);
+            label.textContent = `File dipilih: ${file.name} (${mb} MB)`;
+        }
+
         // Salin Link / Kode Undangan Kelompok
         async function copyKelompokText(inputId, btnId) {
             const input = document.getElementById(inputId);
@@ -2864,6 +2888,16 @@
         function isKelompokUiBusy() {
             const editBox = document.getElementById('kelompok-edit-box');
             if (editBox && !editBox.classList.contains('hidden')) {
+                return true;
+            }
+
+            const uploadProposalBox = document.getElementById('proposal-upload-box');
+            if (uploadProposalBox && !uploadProposalBox.classList.contains('hidden')) {
+                return true;
+            }
+
+            const proposalFileInput = document.getElementById('proposal-file-input');
+            if (proposalFileInput && proposalFileInput.files && proposalFileInput.files.length > 0) {
                 return true;
             }
 

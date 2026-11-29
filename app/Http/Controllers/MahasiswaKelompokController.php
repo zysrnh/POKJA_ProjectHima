@@ -5,8 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Kelompok;
 use App\Models\KelompokMember;
 use App\Models\Pendaftaran;
+use App\Models\ProposalReview;
+use App\Models\ProposalSubmission;
+use App\Services\ProposalWorkflowService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class MahasiswaKelompokController extends Controller
 {
@@ -118,6 +122,135 @@ class MahasiswaKelompokController extends Controller
 
         return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
             ->with('success', 'Judul proposal dan foto kelompok berhasil diperbarui!');
+    }
+
+    /**
+     * Unggah draft / revisi proposal PKM oleh Ketua Kelompok (tersimpan lokal + otomatis Google Drive).
+     */
+    public function uploadProposal(Request $request, ProposalWorkflowService $workflowService): RedirectResponse
+    {
+        $mahasiswa = $this->getAuthenticatedMahasiswa($request);
+        if (!$mahasiswa) {
+            return redirect()->route('mahasiswa.login')
+                ->with('error', 'Sesi login Anda tidak valid. Silakan login kembali.');
+        }
+
+        $membership = KelompokMember::with('kelompok')
+            ->where('pendaftaran_id', $mahasiswa->id)
+            ->first();
+
+        if (!$membership || !$membership->kelompok) {
+            return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
+                ->with('error', 'Kamu belum tergabung dalam kelompok.');
+        }
+
+        $kelompok = $membership->kelompok;
+        if ((int) $kelompok->ketua_id !== (int) $mahasiswa->id) {
+            return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
+                ->with('error', 'Hanya Ketua Kelompok yang dapat mengunggah atau merevisi draft proposal.');
+        }
+
+        if (!$kelompok->canKetuaUploadProposal()) {
+            return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
+                ->with('error', 'Proposal kelompok sudah berstatus ACC Final dan terkunci. Hubungi panitia jika perlu membuka revisi ulang.');
+        }
+
+        $request->merge([
+            'judul_proposal' => trim(strip_tags((string) $request->input('judul_proposal', ''))),
+            'catatan_ketua' => trim(strip_tags((string) $request->input('catatan_ketua', ''))),
+        ]);
+
+        $request->validate([
+            'judul_proposal' => ['required', 'string', 'max:200'],
+            'catatan_ketua' => ['nullable', 'string', 'max:500'],
+            'proposal_file' => [
+                'required',
+                'file',
+                'mimes:pdf,docx',
+                'max:' . ProposalWorkflowService::MAX_FILE_KB,
+            ],
+        ], [
+            'judul_proposal.required' => 'Judul proposal wajib diisi.',
+            'judul_proposal.max' => 'Judul proposal maksimal 200 karakter.',
+            'catatan_ketua.max' => 'Catatan versi maksimal 500 karakter.',
+            'proposal_file.required' => 'Silakan pilih file draft proposal (PDF atau DOCX).',
+            'proposal_file.mimes' => 'File proposal harus berformat PDF atau DOCX.',
+            'proposal_file.max' => 'Ukuran file proposal maksimal 10 MB.',
+        ]);
+
+        $result = $workflowService->submitDraft(
+            $kelompok,
+            $mahasiswa,
+            $request->file('proposal_file'),
+            $request->judul_proposal,
+            $request->catatan_ketua ?: null
+        );
+
+        if (!($result['ok'] ?? false)) {
+            return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
+                ->withInput()
+                ->with('error', $result['error'] ?? 'Gagal mengunggah draft proposal.');
+        }
+
+        /** @var ProposalSubmission $submission */
+        $submission = $result['submission'];
+        $driveSuffix = ($result['drive_synced'] ?? false)
+            ? ' & otomatis masuk Google Drive.'
+            : ' (tersimpan di server, sinkronisasi Google Drive tertunda).';
+
+        return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
+            ->with('success', "Draft proposal v{$submission->versi} berhasil diunggah{$driveSuffix}");
+    }
+
+    /**
+     * Validasi keanggotaan mahasiswa agar hanya anggota tim terkait yang bisa mengunduh file proposal.
+     */
+    private function authorizeGroupFileAccess(Request $request, int $kelompokId): void
+    {
+        $mahasiswa = $this->getAuthenticatedMahasiswa($request);
+        if (!$mahasiswa) {
+            abort(403, 'Silakan login sebagai mahasiswa terlebih dahulu.');
+        }
+
+        $isMember = KelompokMember::where('kelompok_id', $kelompokId)
+            ->where('pendaftaran_id', $mahasiswa->id)
+            ->exists();
+
+        if (!$isMember) {
+            abort(403, 'Anda tidak memiliki izin untuk mengakses dokumen kelompok lain.');
+        }
+    }
+
+    /**
+     * Unduh / preview file draft proposal milik kelompok mahasiswa.
+     */
+    public function downloadProposal(Request $request, int $submissionId, ProposalWorkflowService $workflowService): BinaryFileResponse
+    {
+        $submission = ProposalSubmission::findOrFail($submissionId);
+        $this->authorizeGroupFileAccess($request, (int) $submission->kelompok_id);
+
+        return $workflowService->streamStoredFile(
+            $submission->local_path,
+            $submission->original_filename,
+            $submission->mime_type
+        );
+    }
+
+    /**
+     * Unduh / preview file lampiran catatan revisi dari panitia untuk kelompok mahasiswa.
+     */
+    public function downloadReviewFile(Request $request, int $reviewId, ProposalWorkflowService $workflowService): BinaryFileResponse
+    {
+        $review = ProposalReview::findOrFail($reviewId);
+        $this->authorizeGroupFileAccess($request, (int) $review->kelompok_id);
+
+        abort_if(empty($review->revisi_local_path), 404, 'Lampiran revisi tidak tersedia.');
+
+        return $workflowService->streamStoredFile(
+            $review->revisi_local_path,
+            $review->revisi_original_filename ?: ('Revisi_' . $review->id . '.pdf'),
+            $review->revisi_mime_type
+        );
     }
 
     /**

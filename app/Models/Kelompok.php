@@ -11,6 +11,11 @@ class Kelompok extends Model
 {
     use HasFactory;
 
+    public const PROPOSAL_STATUS_BELUM = 'belum_upload';
+    public const PROPOSAL_STATUS_MENUNGGU = 'menunggu_review';
+    public const PROPOSAL_STATUS_REVISI = 'perlu_revisi';
+    public const PROPOSAL_STATUS_ACC = 'acc';
+
     protected $table = 'kelompoks';
 
     protected $fillable = [
@@ -134,6 +139,131 @@ class Kelompok extends Model
     public function invitations()
     {
         return $this->hasMany(KelompokInvitation::class, 'kelompok_id');
+    }
+
+    /**
+     * Riwayat versi draft proposal yang pernah diunggah kelompok (terbaru dulu).
+     */
+    public function proposalSubmissions()
+    {
+        return $this->hasMany(ProposalSubmission::class, 'kelompok_id')->orderByDesc('versi');
+    }
+
+    /**
+     * Draft proposal versi terbaru milik kelompok.
+     */
+    public function latestProposalSubmission()
+    {
+        return $this->hasOne(ProposalSubmission::class, 'kelompok_id')->latestOfMany('versi');
+    }
+
+    /**
+     * Riwayat review / revisi / ACC dari panitia untuk kelompok ini.
+     */
+    public function proposalReviews()
+    {
+        return $this->hasMany(ProposalReview::class, 'kelompok_id')->orderByDesc('id');
+    }
+
+    /**
+     * Normalisasi status_proposal agar nilai null/kosong terbaca sebagai belum_upload.
+     */
+    public function normalizedProposalStatus(): string
+    {
+        $status = trim((string) $this->status_proposal);
+        if (in_array($status, [
+            self::PROPOSAL_STATUS_MENUNGGU,
+            self::PROPOSAL_STATUS_REVISI,
+            self::PROPOSAL_STATUS_ACC,
+        ], true)) {
+            return $status;
+        }
+
+        return self::PROPOSAL_STATUS_BELUM;
+    }
+
+    public function isProposalAcc(): bool
+    {
+        return $this->normalizedProposalStatus() === self::PROPOSAL_STATUS_ACC;
+    }
+
+    public function canKetuaUploadProposal(): bool
+    {
+        return !$this->isProposalAcc();
+    }
+
+    /**
+     * Nama subfolder kelompok di Google Drive agar selalu rapi dan unik per tim.
+     */
+    public function driveSubfolderName(): string
+    {
+        return trim($this->nama_kelompok . ' (' . $this->kode_invite . ')');
+    }
+
+    /**
+     * URL folder Google Drive kelompok dari submission atau review yang sudah tersinkron.
+     */
+    public function proposalDriveFolderUrl(): ?string
+    {
+        if ($this->relationLoaded('proposalSubmissions')) {
+            return $this->proposalSubmissions
+                ->first(fn ($s) => !empty($s->drive_folder_url))
+                ?->drive_folder_url;
+        }
+
+        return $this->proposalSubmissions()
+            ->whereNotNull('drive_folder_url')
+            ->value('drive_folder_url');
+    }
+
+    /**
+     * Metadata tampilan status proposal (label & kelas badge Tailwind).
+     *
+     * @return array{key: string, label: string, badge_class: string}
+     */
+    public static function proposalStatusMeta(?string $status): array
+    {
+        return match ($status) {
+            self::PROPOSAL_STATUS_MENUNGGU => [
+                'key' => self::PROPOSAL_STATUS_MENUNGGU,
+                'label' => 'Menunggu Review',
+                'badge_class' => 'bg-sky-200 text-[#1A467C]',
+            ],
+            self::PROPOSAL_STATUS_REVISI => [
+                'key' => self::PROPOSAL_STATUS_REVISI,
+                'label' => 'Perlu Revisi',
+                'badge_class' => 'bg-amber-300 text-black',
+            ],
+            self::PROPOSAL_STATUS_ACC => [
+                'key' => self::PROPOSAL_STATUS_ACC,
+                'label' => 'ACC Final',
+                'badge_class' => 'bg-green-200 text-green-950',
+            ],
+            default => [
+                'key' => self::PROPOSAL_STATUS_BELUM,
+                'label' => 'Belum Upload',
+                'badge_class' => 'bg-gray-200 text-gray-800',
+            ],
+        };
+    }
+
+    /**
+     * Hapus seluruh file proposal lokal kelompok dari storage ketika kelompok dihapus.
+     */
+    public static function deleteProposalStorageDir(int $kelompokId): void
+    {
+        $dir = storage_path('app/proposals/kelompok_' . $kelompokId);
+        if (!is_dir($dir)) {
+            return;
+        }
+
+        $items = glob($dir . DIRECTORY_SEPARATOR . '*') ?: [];
+        foreach ($items as $item) {
+            if (is_file($item)) {
+                @unlink($item);
+            }
+        }
+        @rmdir($dir);
     }
 }
 

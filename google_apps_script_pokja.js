@@ -311,3 +311,12 @@ function doPost(e) {
     });
   }
 }
+
+function testOtorisasiDrive() {
+  var folder = DriveApp.getFolderById(DEFAULT_PROPOSAL_FOLDER_ID);
+  var sub = findOrCreateSubfolder_(folder, '_TEST_INTEGRASI');
+  var f = sub.createFile('cek_izin.txt', 'OK', MimeType.PLAIN_TEXT);
+  applySafeViewSharing_(f, true);
+  f.setTrashed(true);
+  Logger.log('Drive WRITE OK: ' + sub.getUrl());
+}

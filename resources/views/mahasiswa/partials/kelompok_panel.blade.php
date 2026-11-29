@@ -39,7 +39,14 @@
                     @php
                         $kelompokFotoUrl = $myKelompok->fotoUrl();
                         $kelompokInitials = $myKelompok->initials();
-                        $showEditFormOnLoad = isset($errors) && ($errors->has('judul_proposal') || $errors->has('foto'));
+                        $showEditFormOnLoad = isset($errors) && !$errors->has('proposal_file') && !$errors->has('catatan_ketua') && ($errors->has('judul_proposal') || $errors->has('foto')) && !old('_proposal_form');
+                        $showProposalFormOnLoad = isset($errors) && ($errors->has('proposal_file') || $errors->has('catatan_ketua') || (bool) old('_proposal_form'));
+                        $proposalStatusMeta = \App\Models\Kelompok::proposalStatusMeta($myKelompok->normalizedProposalStatus());
+                        $isProposalAcc = $myKelompok->isProposalAcc();
+                        $latestSubmission = $myKelompok->proposalSubmissions->first();
+                        $latestReview = $myKelompok->proposalReviews->first();
+                        $nextDraftVersion = ($latestSubmission?->versi ?? 0) + 1;
+                        $driveFolderUrl = $myKelompok->proposalDriveFolderUrl();
                         $jumlahAnggotaTim = $myKelompok->members->count();
                         $minAnggotaTim = \App\Http\Controllers\MahasiswaKelompokController::MIN_ANGGOTA;
                         $maxAnggotaTim = \App\Http\Controllers\MahasiswaKelompokController::MAX_ANGGOTA;
@@ -217,6 +224,311 @@
                                 <span class="block text-[10px] font-black uppercase text-amber-800">Kehadiran Tim</span>
                                 <span class="block font-mono text-base sm:text-xl font-black text-gray-950 mt-0.5">{{ $kelompokStats['persen_hadir'] }}%</span>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Card Draft, Revisi & ACC Proposal PKM -->
+                    <div class="mhs-snap-2 card-tactile bg-white border-2 border-black shadow-[3px_3px_0px_0px_#000000] sm:shadow-[5px_5px_0px_0px_#000000] overflow-hidden">
+                        <div class="px-4 sm:px-5 py-3.5 border-b-2 border-black bg-[#F8FBFE] flex flex-wrap items-center justify-between gap-2.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="bg-[#1A467C] text-white border border-black px-2 py-0.5 text-[10px] font-black uppercase">
+                                    PROPOSAL PKM
+                                </span>
+                                <span class="{{ $proposalStatusMeta['badge_class'] }} border border-black px-2 py-0.5 text-[10px] font-black uppercase">
+                                    {{ $proposalStatusMeta['label'] }}
+                                </span>
+                                @if ((int) ($myKelompok->nilai_proposal ?? 0) > 0)
+                                    <span class="bg-green-100 text-green-950 border border-black px-2 py-0.5 font-mono text-[10px] font-black">
+                                        Nilai: {{ (int) $myKelompok->nilai_proposal }}
+                                    </span>
+                                @endif
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                @if ($driveFolderUrl)
+                                    <a
+                                        href="{{ $driveFolderUrl }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="btn-tactile px-2.5 py-1.5 bg-amber-300 hover:bg-amber-400 text-black border-2 border-black text-[11px] font-black uppercase shadow-[2px_2px_0px_0px_#000000]"
+                                    >
+                                        Folder Drive
+                                    </a>
+                                @endif
+
+                                @if ($isKetua && !$isProposalAcc)
+                                    <button
+                                        type="button"
+                                        onclick="toggleUploadProposal()"
+                                        class="btn-tactile px-3 py-1.5 bg-[#2A82C6] hover:bg-[#1A467C] text-white border-2 border-black text-[11px] font-black uppercase shadow-[2px_2px_0px_0px_#000000] cursor-pointer"
+                                    >
+                                        {{ $latestSubmission ? 'Upload Revisi v' . $nextDraftVersion : 'Upload Draft Proposal' }}
+                                    </button>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div class="p-4 sm:p-5 space-y-4">
+                            <!-- Highlight Status Terkini -->
+                            @if ($isProposalAcc)
+                                <div class="p-3.5 bg-green-50 border-2 border-black text-xs space-y-1">
+                                    <p class="font-black uppercase text-[#15803d]">
+                                        Proposal PKM Sudah ACC Final!
+                                    </p>
+                                    <p class="font-semibold text-gray-800">
+                                        Draft v{{ $latestSubmission?->versi ?? '-' }} telah disetujui panitia dan unggahan baru otomatis dikunci.
+                                    </p>
+                                    @if ($latestReview && !empty($latestReview->catatan_revisi))
+                                        <p class="text-gray-700 pt-1 border-t border-green-300 whitespace-pre-line">
+                                            <strong>Catatan Panitia:</strong> {{ $latestReview->catatan_revisi }}
+                                        </p>
+                                    @endif
+                                </div>
+                            @elseif ($myKelompok->normalizedProposalStatus() === \App\Models\Kelompok::PROPOSAL_STATUS_REVISI)
+                                <div class="p-3.5 bg-amber-50 border-2 border-black text-xs space-y-2">
+                                    <div class="flex flex-wrap items-center justify-between gap-1">
+                                        <span class="font-black uppercase text-amber-950">Catatan Revisi Terbaru Panitia</span>
+                                        @if ($latestReview)
+                                            <span class="font-mono text-[10px] font-bold text-gray-600">
+                                                {{ $latestReview->reviewer_name ?? 'Panitia' }} • {{ $latestReview->created_at->timezone('Asia/Jakarta')->format('d/m H:i') }} WIB
+                                            </span>
+                                        @endif
+                                    </div>
+                                    <p class="font-semibold text-gray-900 whitespace-pre-line">
+                                        {{ $latestReview?->catatan_revisi ?: 'Panitia meminta perbaikan draft proposal.' }}
+                                    </p>
+                                    @if ($latestReview && !empty($latestReview->revisi_local_path))
+                                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                                            <a
+                                                href="{{ route('mahasiswa.kelompok.proposal.revisi.download', $latestReview->id) }}"
+                                                target="_blank"
+                                                class="btn-tactile px-2.5 py-1 bg-white hover:bg-gray-100 text-gray-950 border border-black text-[10px] font-black uppercase"
+                                            >
+                                                Unduh File Revisi Panitia
+                                            </a>
+                                            @if ($latestReview->revisi_drive_url)
+                                                <a
+                                                    href="{{ $latestReview->revisi_drive_url }}"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    class="btn-tactile px-2.5 py-1 bg-amber-300 hover:bg-amber-400 text-black border border-black text-[10px] font-black uppercase"
+                                                >
+                                                    Buka di Drive
+                                                </a>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
+                            @elseif ($myKelompok->normalizedProposalStatus() === \App\Models\Kelompok::PROPOSAL_STATUS_MENUNGGU)
+                                <div class="p-3.5 bg-sky-50 border-2 border-black text-xs font-semibold text-[#1A467C]">
+                                    Draft <strong>v{{ $latestSubmission?->versi ?? 1 }}</strong> sudah masuk dan sedang menunggu pemeriksaan panitia.
+                                    @if ($isKetua)
+                                        Kamu masih dapat mengunggah draft pengganti sebelum di-ACC jika ada pembaruan mendesak.
+                                    @endif
+                                </div>
+                            @else
+                                <div class="p-3.5 bg-gray-50 border-2 border-black text-xs font-semibold text-gray-700">
+                                    @if ($isKetua)
+                                        Belum ada file draft proposal yang diunggah. Klik tombol <strong>Upload Draft Proposal</strong> untuk mengirim file PDF atau DOCX tim kamu (otomatis masuk Google Drive panitia).
+                                    @else
+                                        Kelompok belum mengunggah draft proposal. Hanya <strong>Ketua Kelompok</strong> yang dapat mengunggah atau mengirim ulang revisi file proposal.
+                                    @endif
+                                </div>
+                            @endif
+
+                            <!-- Form Upload Proposal (Khusus Ketua Saat Belum ACC) -->
+                            @if ($isKetua && !$isProposalAcc)
+                                <div id="proposal-upload-box" class="{{ $showProposalFormOnLoad ? '' : 'hidden' }} box-snap-in bg-gray-50 border-2 border-black p-3.5 sm:p-4">
+                                    <form
+                                        action="{{ route('mahasiswa.kelompok.proposal.upload') }}"
+                                        method="POST"
+                                        enctype="multipart/form-data"
+                                        onsubmit="const btn = document.getElementById('btn-submit-proposal'); if (btn) { btn.disabled = true; btn.textContent = 'Mengunggah & Sync Drive...'; }"
+                                        class="space-y-3.5"
+                                    >
+                                        @csrf
+                                        <input type="hidden" name="_proposal_form" value="1">
+
+                                        <div class="flex items-center justify-between border-b-2 border-black pb-2">
+                                            <span class="text-xs font-black uppercase text-[#1A467C]">
+                                                Unggah Proposal {{ $latestSubmission ? 'Revisi v' . $nextDraftVersion : 'Draft v1' }}
+                                            </span>
+                                            <span class="text-[10px] font-mono font-bold text-gray-600">PDF / DOCX • Maks. 10 MB</span>
+                                        </div>
+
+                                        <div>
+                                            <label for="proposal-judul-input" class="block text-[10px] font-black uppercase tracking-wider text-gray-700 mb-1">
+                                                Judul Proposal PKM <span class="text-[#CA2C2A]">*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                id="proposal-judul-input"
+                                                name="judul_proposal"
+                                                required
+                                                maxlength="200"
+                                                value="{{ old('judul_proposal', $myKelompok->judul_proposal) }}"
+                                                placeholder="Masukkan judul lengkap proposal PKM kelompok..."
+                                                class="w-full px-3 py-2 bg-white border-2 border-black text-xs font-bold text-gray-900"
+                                            >
+                                        </div>
+
+                                        <div>
+                                            <label for="proposal-file-input" class="block text-[10px] font-black uppercase tracking-wider text-gray-700 mb-1">
+                                                File Draft Proposal (PDF / DOCX) <span class="text-[#CA2C2A]">*</span>
+                                            </label>
+                                            <input
+                                                type="file"
+                                                id="proposal-file-input"
+                                                name="proposal_file"
+                                                required
+                                                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                                onchange="previewProposalFileName(this)"
+                                                class="block w-full text-xs font-bold text-gray-800 file:mr-2.5 file:py-1.5 file:px-3 file:border-2 file:border-black file:bg-amber-300 file:hover:bg-amber-400 file:text-black file:text-[10px] file:font-black file:uppercase file:cursor-pointer cursor-pointer"
+                                            >
+                                            <p id="proposal-file-preview-label" class="text-[10px] font-semibold text-gray-600 mt-1">
+                                                Otomatis tersimpan ke server dan folder Google Drive panitia.
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <label for="proposal-catatan-input" class="block text-[10px] font-black uppercase tracking-wider text-gray-700 mb-1">
+                                                Catatan Versi untuk Panitia <span class="text-gray-400 font-semibold">(Opsional)</span>
+                                            </label>
+                                            <textarea
+                                                id="proposal-catatan-input"
+                                                name="catatan_ketua"
+                                                rows="2"
+                                                maxlength="500"
+                                                placeholder="Contoh: Sudah perbaikan format daftar pustaka dan RAB sesuai revisi sebelumnya..."
+                                                class="w-full px-3 py-2 bg-white border-2 border-black text-xs font-semibold text-gray-900"
+                                            >{{ old('catatan_ketua') }}</textarea>
+                                        </div>
+
+                                        <div class="flex items-center justify-end gap-2">
+                                            <button
+                                                type="button"
+                                                onclick="toggleUploadProposal()"
+                                                class="btn-tactile px-3 py-1.5 bg-white border-2 border-black text-xs font-black uppercase cursor-pointer"
+                                            >
+                                                Batal
+                                            </button>
+                                            <button
+                                                type="submit"
+                                                id="btn-submit-proposal"
+                                                class="btn-tactile px-4 py-1.5 bg-[#1A467C] hover:bg-[#0F2A4A] text-white border-2 border-black text-xs font-black uppercase shadow-[2px_2px_0px_0px_#000000] cursor-pointer"
+                                            >
+                                                Kirim Draft &amp; Sync Drive
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            @endif
+
+                            <!-- Riwayat Versi & Review Proposal -->
+                            @if ($myKelompok->proposalSubmissions->isNotEmpty() || $myKelompok->proposalReviews->isNotEmpty())
+                                <div class="space-y-3 pt-1">
+                                    <h4 class="text-[11px] font-black uppercase tracking-wider text-[#1A467C] border-b-2 border-black pb-1.5">
+                                        Riwayat Versi Upload ({{ $myKelompok->proposalSubmissions->count() }})
+                                    </h4>
+
+                                    <div class="space-y-2.5">
+                                        @foreach ($myKelompok->proposalSubmissions as $sub)
+                                            @php
+                                                $subMeta = \App\Models\Kelompok::proposalStatusMeta($sub->status);
+                                            @endphp
+                                            <div class="p-3 border-2 border-black {{ $loop->first ? 'bg-blue-50/40' : 'bg-white' }} space-y-2">
+                                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                                    <div class="min-w-0">
+                                                        <div class="flex flex-wrap items-center gap-1.5">
+                                                            <span class="bg-[#1A467C] text-white border border-black px-1.5 py-0.2 font-mono text-[10px] font-black">
+                                                                v{{ $sub->versi }}
+                                                            </span>
+                                                            <span class="{{ $subMeta['badge_class'] }} border border-black px-1.5 py-0.2 text-[9px] font-black uppercase">
+                                                                {{ $subMeta['label'] }}
+                                                            </span>
+                                                            @if ($sub->drive_url)
+                                                                <span class="bg-green-100 text-green-900 border border-black px-1.5 py-0.2 text-[9px] font-black uppercase">
+                                                                    Tersimpan Drive
+                                                                </span>
+                                                            @endif
+                                                        </div>
+                                                        <p class="text-xs font-black text-gray-950 mt-1 break-words">{{ $sub->judul_proposal }}</p>
+                                                        <p class="font-mono text-[10px] font-semibold text-gray-600">
+                                                            {{ $sub->original_filename }} • {{ $sub->formattedFileSize() }} •
+                                                            {{ $sub->created_at->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB
+                                                        </p>
+                                                    </div>
+
+                                                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                                        <a
+                                                            href="{{ route('mahasiswa.kelompok.proposal.download', $sub->id) }}"
+                                                            target="_blank"
+                                                            class="btn-tactile px-2.5 py-1 bg-white hover:bg-gray-100 text-gray-900 border border-black text-[10px] font-black uppercase"
+                                                        >
+                                                            Unduh
+                                                        </a>
+                                                        @if ($sub->drive_url)
+                                                            <a
+                                                                href="{{ $sub->drive_url }}"
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                class="btn-tactile px-2.5 py-1 bg-amber-300 hover:bg-amber-400 text-black border border-black text-[10px] font-black uppercase"
+                                                            >
+                                                                Drive
+                                                            </a>
+                                                        @endif
+                                                    </div>
+                                                </div>
+
+                                                @if ($sub->reviews->isNotEmpty())
+                                                    <div class="pt-2 border-t border-dashed border-gray-300 space-y-1.5">
+                                                        @foreach ($sub->reviews as $subRev)
+                                                            @php
+                                                                $subRevMeta = $subRev->keputusanMeta();
+                                                            @endphp
+                                                            <div class="p-2 bg-gray-50 border border-black text-[11px] space-y-1">
+                                                                <div class="flex flex-wrap items-center justify-between gap-1">
+                                                                    <span class="{{ $subRevMeta['badge_class'] }} border border-black px-1.5 py-0.2 text-[9px] font-black uppercase">
+                                                                        {{ $subRevMeta['label'] }}
+                                                                    </span>
+                                                                    <span class="font-mono text-[10px] text-gray-500">
+                                                                        {{ $subRev->reviewer_name ?? 'Panitia' }} • {{ $subRev->created_at->timezone('Asia/Jakarta')->format('d/m H:i') }} WIB
+                                                                    </span>
+                                                                </div>
+                                                                @if (!empty($subRev->catatan_revisi))
+                                                                    <p class="font-semibold text-gray-800 whitespace-pre-line">{{ $subRev->catatan_revisi }}</p>
+                                                                @endif
+                                                                @if (!empty($subRev->revisi_local_path))
+                                                                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                                                        <a
+                                                                            href="{{ route('mahasiswa.kelompok.proposal.revisi.download', $subRev->id) }}"
+                                                                            target="_blank"
+                                                                            class="underline font-black text-[#1A467C]"
+                                                                        >
+                                                                            Unduh File Revisi ({{ $subRev->revisi_original_filename }})
+                                                                        </a>
+                                                                        @if ($subRev->revisi_drive_url)
+                                                                            <span class="text-gray-400">•</span>
+                                                                            <a
+                                                                                href="{{ $subRev->revisi_drive_url }}"
+                                                                                target="_blank"
+                                                                                rel="noopener noreferrer"
+                                                                                class="underline font-black text-amber-800"
+                                                                            >
+                                                                                Buka di Drive
+                                                                            </a>
+                                                                        @endif
+                                                                    </div>
+                                                                @endif
+                                                            </div>
+                                                        @endforeach
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
 

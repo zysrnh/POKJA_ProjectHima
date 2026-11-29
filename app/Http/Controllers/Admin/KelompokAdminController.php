@@ -486,11 +486,13 @@ class KelompokAdminController extends Controller
         }
 
         $kelompok = Kelompok::findOrFail($id);
+        $kelompokId = (int) $kelompok->id;
         $nama = $kelompok->nama_kelompok;
         $foto = $kelompok->foto;
 
         $kelompok->delete();
         Kelompok::deleteFotoFile($foto);
+        Kelompok::deleteProposalStorageDir($kelompokId);
 
         return redirect()->route('admin.kelompok.index')
             ->with('success', "Kelompok \"{$nama}\" berhasil dibubarkan.");

@@ -401,6 +401,29 @@
                             </a>
                         @endif
 
+                        @php
+                            try {
+                                $proposalPendingBadge = \App\Models\Kelompok::where('status_proposal', \App\Models\Kelompok::PROPOSAL_STATUS_MENUNGGU)->count();
+                            } catch (\Throwable $e) {
+                                $proposalPendingBadge = 0;
+                            }
+                        @endphp
+                        <!-- Menu 3.6: Review & ACC Proposal PKM (Semua Admin) -->
+                        <a 
+                            href="{{ route('admin.proposal.index') }}" 
+                            class="flex items-center justify-between gap-2 px-3.5 py-3 border-2 transition {{ request()->routeIs('admin.proposal.*') ? 'bg-[#2A82C6] border-white text-white shadow-[3px_3px_0px_0px_#000000]' : 'border-transparent text-gray-200 hover:bg-[#0F2A4A] hover:text-white' }}"
+                        >
+                            <span class="flex items-center gap-3 min-w-0">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="square" stroke-width="2.5" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                </svg>
+                                <span class="truncate">Proposal PKM</span>
+                            </span>
+                            @if ($proposalPendingBadge > 0)
+                                <span class="bg-amber-400 text-black border border-black px-1.5 py-0.2 font-mono text-[10px] font-black shrink-0">{{ $proposalPendingBadge }}</span>
+                            @endif
+                        </a>
+
                         <!-- Menu 4: Kelola Admin -->
                         <a 
                             href="{{ route('admin.users.index') }}" 
@@ -776,6 +799,21 @@
                     </span>
                 </a>
             @endif
+
+            <!-- Tab 4.6: Proposal PKM (Semua Admin) -->
+            <a 
+                href="{{ route('admin.proposal.index') }}" 
+                class="flex-1 min-w-[44px] flex flex-col items-center justify-center py-1 transition-all active:scale-95 {{ request()->routeIs('admin.proposal.*') ? 'text-[#1A467C]' : 'text-gray-500 hover:text-[#1A467C]' }}"
+            >
+                <div class="p-1 border-2 transition-all {{ request()->routeIs('admin.proposal.*') ? 'bg-[#2A82C6] text-white border-[#1A467C] shadow-[2px_2px_0px_0px_#1A467C]' : 'border-transparent text-gray-500' }}">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="square" stroke-width="2.2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <span class="text-[9px] uppercase tracking-tight mt-0.5 font-bold {{ request()->routeIs('admin.proposal.*') ? 'font-black text-[#1A467C]' : '' }}">
+                    Proposal
+                </span>
+            </a>
 
             <!-- Tab 5: Kelola Admin -->
             <a 

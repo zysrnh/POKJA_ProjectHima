@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\PendaftaranAdminController;
 use App\Http\Controllers\Admin\PengaturanAcaraController;
 use App\Http\Controllers\Admin\PointAdminController;
 use App\Http\Controllers\Admin\PresensiAdminController;
+use App\Http\Controllers\Admin\ProposalAdminController;
 use App\Http\Controllers\MahasiswaController;
 use App\Http\Controllers\MahasiswaKelompokController;
 use App\Http\Controllers\PendaftaranController;
@@ -134,9 +135,16 @@ Route::middleware('throttle:web-global')->group(function () {
             ->name('kuesioner.submit');
         Route::post('/logout', [MahasiswaController::class, 'logout'])->name('logout');
 
-        // Kelompok & Inbox Undangan Mahasiswa
+        // Kelompok, Proposal PKM & Inbox Undangan Mahasiswa
         Route::post('/kelompok', [MahasiswaKelompokController::class, 'store'])->name('kelompok.store');
         Route::put('/kelompok', [MahasiswaKelompokController::class, 'update'])->name('kelompok.update');
+        Route::post('/kelompok/proposal', [MahasiswaKelompokController::class, 'uploadProposal'])->name('kelompok.proposal.upload');
+        Route::get('/kelompok/proposal/{submissionId}/download', [MahasiswaKelompokController::class, 'downloadProposal'])
+            ->whereNumber('submissionId')
+            ->name('kelompok.proposal.download');
+        Route::get('/kelompok/proposal/revisi/{reviewId}/download', [MahasiswaKelompokController::class, 'downloadReviewFile'])
+            ->whereNumber('reviewId')
+            ->name('kelompok.proposal.revisi.download');
         Route::get('/kelompok/join/{kode}', [MahasiswaKelompokController::class, 'joinByLink'])->name('kelompok.joinLink');
         Route::post('/kelompok/join', [MahasiswaKelompokController::class, 'joinByCode'])->name('kelompok.joinCode');
         Route::post('/kelompok/invite', [MahasiswaKelompokController::class, 'sendInvite'])->name('kelompok.invite');
@@ -223,6 +231,24 @@ Route::middleware('throttle:web-global')->group(function () {
             Route::delete('/kelompok/{id}/members/{memberId}', [KelompokAdminController::class, 'removeMember'])
                 ->whereNumber(['id', 'memberId'])
                 ->name('kelompok.members.remove');
+
+            // Review, Revisi & ACC Proposal PKM Kelompok (Semua Admin)
+            Route::get('/proposal', [ProposalAdminController::class, 'index'])->name('proposal.index');
+            Route::get('/proposal/{id}', [ProposalAdminController::class, 'show'])
+                ->whereNumber('id')
+                ->name('proposal.show');
+            Route::post('/proposal/{id}/review', [ProposalAdminController::class, 'review'])
+                ->whereNumber('id')
+                ->name('proposal.review');
+            Route::post('/proposal/{id}/sync-drive', [ProposalAdminController::class, 'syncDrive'])
+                ->whereNumber('id')
+                ->name('proposal.sync-drive');
+            Route::get('/proposal/submission/{submissionId}/download', [ProposalAdminController::class, 'downloadSubmission'])
+                ->whereNumber('submissionId')
+                ->name('proposal.download');
+            Route::get('/proposal/review/{reviewId}/download', [ProposalAdminController::class, 'downloadReviewFile'])
+                ->whereNumber('reviewId')
+                ->name('proposal.revisi.download');
 
             // Kelola Akun Admin (CRUD Admin)
             Route::resource('users', AdminUserController::class)->except(['show']);
