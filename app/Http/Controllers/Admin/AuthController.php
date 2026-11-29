@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Providers\AppServiceProvider;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -43,13 +44,14 @@ class AuthController extends Controller
         ]);
 
         // Kunci RateLimiter berdasarkan kombinasi email dan alamat IP
-        $throttleKey = Str::transliterate(Str::lower($request->input('email')) . '|' . $request->ip());
+        $clientIp = AppServiceProvider::resolveClientIp($request);
+        $throttleKey = Str::transliterate(Str::lower($request->input('email')) . '|' . $clientIp);
 
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
             $seconds = RateLimiter::availableIn($throttleKey);
             Log::warning('Admin Login Brute-Force Lockout', [
                 'email' => $request->input('email'),
-                'ip' => $request->ip(),
+                'ip' => $clientIp,
             ]);
 
             return back()->withErrors([
@@ -70,7 +72,7 @@ class AuthController extends Controller
 
         Log::notice('Failed Admin Login Attempt', [
             'email' => $request->input('email'),
-            'ip' => $request->ip(),
+            'ip' => $clientIp,
             'user_agent' => $request->userAgent(),
         ]);
 

@@ -17,10 +17,64 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Global Anti-DDoS Rate Limiter Group (Max 120 Req / Menit per IP)
+| Stream Gambar Upload Langsung via Laravel (Bebas Throttle agar Galeri /
+| Leaderboard Tidak Memakan Kuota Rate Limit Halaman Web)
 |--------------------------------------------------------------------------
 */
-Route::middleware('throttle:600,1')->group(function () {
+$servePublicUpload = function (string $folder) {
+    return function (string $filename) use ($folder) {
+        $safeName = basename($filename);
+        $path = public_path($folder . '/' . $safeName);
+
+        if (!is_file($path)) {
+            abort(404);
+        }
+
+        return response()->file($path, [
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    };
+};
+
+Route::get('/avatar-file/{filename}', $servePublicUpload('uploads/avatars'))
+    ->where('filename', '[A-Za-z0-9_\-\.]+')
+    ->name('avatar.serve');
+
+Route::get('/uploads/avatars/{filename}', $servePublicUpload('uploads/avatars'))
+    ->where('filename', '[A-Za-z0-9_\-\.]+');
+
+Route::get('/kelompok-file/{filename}', $servePublicUpload('uploads/kelompok'))
+    ->where('filename', '[A-Za-z0-9_\-\.]+')
+    ->name('kelompok.foto.serve');
+
+Route::get('/uploads/kelompok/{filename}', $servePublicUpload('uploads/kelompok'))
+    ->where('filename', '[A-Za-z0-9_\-\.]+');
+
+/*
+|--------------------------------------------------------------------------
+| Endpoint Polling Realtime (Bucket Terpisah agar Tidak Habiskan Jatah Login)
+|--------------------------------------------------------------------------
+*/
+Route::middleware('throttle:polling-sync')->group(function () {
+    Route::get('/mahasiswa/dashboard/sync', [MahasiswaController::class, 'sync'])
+        ->name('mahasiswa.dashboard.sync');
+
+    Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
+        Route::get('/presensi/token', [PresensiAdminController::class, 'getProyektorToken'])
+            ->name('presensi.token');
+        Route::get('/presensi/recent-scans', [PresensiAdminController::class, 'getRecentScans'])
+            ->name('presensi.recent-scans');
+        Route::get('/poin/leaderboard/sync', [PointAdminController::class, 'leaderboardSync'])
+            ->name('poin.leaderboard.sync');
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Global Anti-DDoS Rate Limiter Group (Per-Session / Real Client IP)
+|--------------------------------------------------------------------------
+*/
+Route::middleware('throttle:web-global')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
@@ -30,46 +84,16 @@ Route::middleware('throttle:600,1')->group(function () {
     Route::get('/', [PendaftaranController::class, 'index'])->name('pendaftaran.index');
     Route::get('/sukses', [PendaftaranController::class, 'sukses'])->name('pendaftaran.sukses');
     Route::post('/daftar', [PendaftaranController::class, 'store'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:pendaftaran-submit')
         ->name('pendaftaran.store');
-
-    // Stream Gambar Upload Langsung via Laravel (Kompatibel penuh dengan Subfolder cPanel tanpa perlu symlink)
-    $servePublicUpload = function (string $folder) {
-        return function (string $filename) use ($folder) {
-            $safeName = basename($filename);
-            $path = public_path($folder . '/' . $safeName);
-
-            if (!is_file($path)) {
-                abort(404);
-            }
-
-            return response()->file($path, [
-                'Cache-Control' => 'public, max-age=86400',
-            ]);
-        };
-    };
-
-    Route::get('/avatar-file/{filename}', $servePublicUpload('uploads/avatars'))
-        ->where('filename', '[A-Za-z0-9_\-\.]+')
-        ->name('avatar.serve');
-
-    Route::get('/uploads/avatars/{filename}', $servePublicUpload('uploads/avatars'))
-        ->where('filename', '[A-Za-z0-9_\-\.]+');
-
-    Route::get('/kelompok-file/{filename}', $servePublicUpload('uploads/kelompok'))
-        ->where('filename', '[A-Za-z0-9_\-\.]+')
-        ->name('kelompok.foto.serve');
-
-    Route::get('/uploads/kelompok/{filename}', $servePublicUpload('uploads/kelompok'))
-        ->where('filename', '[A-Za-z0-9_\-\.]+');
 
     // Scanner Absensi Mahasiswa di HP
     Route::get('/absen', [PresensiMahasiswaController::class, 'showAbsen'])->name('presensi.absen');
     Route::post('/absen/scan', [PresensiMahasiswaController::class, 'submitScan'])
-        ->middleware('throttle:120,1')
+        ->middleware('throttle:presensi-scan')
         ->name('presensi.scan');
     Route::post('/absen/cek-nim', [PresensiMahasiswaController::class, 'cekNim'])
-        ->middleware('throttle:120,1')
+        ->middleware('throttle:presensi-scan')
         ->name('presensi.cekNim');
 
     /*
@@ -80,36 +104,33 @@ Route::middleware('throttle:600,1')->group(function () {
     Route::prefix('mahasiswa')->name('mahasiswa.')->group(function () {
         Route::get('/login', [MahasiswaController::class, 'showLogin'])->name('login');
         Route::post('/login', [MahasiswaController::class, 'login'])
-            ->middleware('throttle:60,1')
+            ->middleware('throttle:auth-login')
             ->name('login.post');
 
         Route::post('/lupa-password', [MahasiswaController::class, 'sendResetLink'])
-            ->middleware('throttle:3,1')
+            ->middleware('throttle:auth-password-reset')
             ->name('lupaPassword.post');
         Route::get('/reset-password/{id}', [MahasiswaController::class, 'showResetPassword'])
             ->whereNumber('id')
             ->name('showResetPassword');
         Route::post('/reset-password/{id}', [MahasiswaController::class, 'updatePassword'])
             ->whereNumber('id')
-            ->middleware('throttle:10,1')
+            ->middleware('throttle:auth-password-reset')
             ->name('updatePassword');
 
         Route::get('/aktivasi', [MahasiswaController::class, 'aktivasiDirect'])->name('aktivasi');
         Route::post('/verifikasi-qr', [MahasiswaController::class, 'verifikasiQr'])
-            ->middleware('throttle:60,1')
+            ->middleware('throttle:auth-login')
             ->name('verifikasiQr');
         Route::get('/set-password', [MahasiswaController::class, 'showSetPassword'])->name('setPassword');
         Route::post('/set-password', [MahasiswaController::class, 'savePassword'])
-            ->middleware('throttle:60,1')
+            ->middleware('throttle:auth-password-reset')
             ->name('savePassword');
 
         Route::get('/dashboard', [MahasiswaController::class, 'dashboard'])->name('dashboard');
-        Route::get('/dashboard/sync', [MahasiswaController::class, 'sync'])->name('dashboard.sync');
         Route::post('/profile', [MahasiswaController::class, 'updateProfile'])
-            ->middleware('throttle:60,1')
             ->name('profile.update');
         Route::post('/kuesioner', [MahasiswaController::class, 'submitKuesioner'])
-            ->middleware('throttle:60,1')
             ->name('kuesioner.submit');
         Route::post('/logout', [MahasiswaController::class, 'logout'])->name('logout');
 
@@ -142,7 +163,7 @@ Route::middleware('throttle:600,1')->group(function () {
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/login', [AdminAuthController::class, 'showLogin'])->name('login');
         Route::post('/login', [AdminAuthController::class, 'login'])
-            ->middleware('throttle:30,1')
+            ->middleware('throttle:auth-login')
             ->name('login.post');
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 
@@ -165,8 +186,6 @@ Route::middleware('throttle:600,1')->group(function () {
             // Presensi 7 Pertemuan & Layar Proyektor Kelas
             Route::get('/presensi', [PresensiAdminController::class, 'index'])->name('presensi.index');
             Route::get('/presensi/layar', [PresensiAdminController::class, 'layarProyektor'])->name('presensi.layar');
-            Route::get('/presensi/token', [PresensiAdminController::class, 'getProyektorToken'])->name('presensi.token');
-            Route::get('/presensi/recent-scans', [PresensiAdminController::class, 'getRecentScans'])->name('presensi.recent-scans');
             Route::post('/presensi/sesi', [PresensiAdminController::class, 'updateSesi'])->name('presensi.sesi');
             Route::patch('/presensi/{id}/toggle', [PresensiAdminController::class, 'toggleManual'])->whereNumber('id')->name('presensi.toggle');
             Route::post('/presensi/sync-spreadsheet', [PresensiAdminController::class, 'syncSpreadsheet'])->name('presensi.sync');
@@ -176,7 +195,6 @@ Route::middleware('throttle:600,1')->group(function () {
             Route::get('/poin', [PointAdminController::class, 'index'])->name('poin.index');
             Route::get('/poin/mahasiswa', [PointAdminController::class, 'mahasiswa'])->name('poin.mahasiswa');
             Route::get('/poin/leaderboard', [PointAdminController::class, 'leaderboard'])->name('poin.leaderboard');
-            Route::get('/poin/leaderboard/sync', [PointAdminController::class, 'leaderboardSync'])->name('poin.leaderboard.sync');
             Route::get('/poin/aktivitas', [PointAdminController::class, 'aktivitas'])->name('poin.aktivitas');
             Route::post('/poin', [PointAdminController::class, 'store'])->name('poin.store');
             Route::get('/poin/{id}/riwayat', [PointAdminController::class, 'history'])->whereNumber('id')->name('poin.history');

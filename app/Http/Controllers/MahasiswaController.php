@@ -9,6 +9,7 @@ use App\Models\KuesionerJawaban;
 use App\Models\KuesionerPertanyaan;
 use App\Models\Pendaftaran;
 use App\Models\Pengaturan;
+use App\Providers\AppServiceProvider;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +51,7 @@ class MahasiswaController extends Controller
         Cache::put($cacheKey, [
             'session_id' => $request->session()->getId(),
             'device_token' => $deviceToken,
-            'ip' => $request->ip(),
+            'ip' => AppServiceProvider::resolveClientIp($request),
             'user_agent' => substr((string) $request->userAgent(), 0, 255),
             'updated_at' => now()->timestamp,
         ], now()->addDays(7));
@@ -91,7 +92,7 @@ class MahasiswaController extends Controller
         Cache::put($cacheKey, [
             'session_id' => $request->session()->getId(),
             'device_token' => $newToken,
-            'ip' => $request->ip(),
+            'ip' => AppServiceProvider::resolveClientIp($request),
             'user_agent' => substr((string) $request->userAgent(), 0, 255),
             'updated_at' => now()->timestamp,
         ], now()->addDays(7));
@@ -160,7 +161,8 @@ class MahasiswaController extends Controller
         ]);
 
         $identifier = $request->identifier;
-        $throttleKey = 'mhs_login:' . Str::lower($identifier) . '|' . $request->ip();
+        $clientIp = AppServiceProvider::resolveClientIp($request);
+        $throttleKey = 'mhs_login:' . Str::lower($identifier) . '|' . $clientIp;
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -290,6 +292,18 @@ class MahasiswaController extends Controller
     }
 
     /**
+     * Bersihkan catatan gagal login untuk NIM dan email mahasiswa pada IP terkait.
+     */
+    private static function clearLoginThrottle(Request $request, Pendaftaran $mahasiswa): void
+    {
+        $clientIp = AppServiceProvider::resolveClientIp($request);
+        RateLimiter::clear('mhs_login:' . Str::lower((string) $mahasiswa->nim) . '|' . $clientIp);
+        if (!empty($mahasiswa->email)) {
+            RateLimiter::clear('mhs_login:' . Str::lower((string) $mahasiswa->email) . '|' . $clientIp);
+        }
+    }
+
+    /**
      * Memproses pembaruan password dari tautan bertanda tangan (signed URL).
      */
     public function updatePassword(Request $request, $id)
@@ -314,6 +328,9 @@ class MahasiswaController extends Controller
 
         $mahasiswa->password = Hash::make($request->password);
         $mahasiswa->save();
+
+        // Bersihkan catatan gagal login sebelumnya agar bisa langsung masuk dengan password baru
+        self::clearLoginThrottle($request, $mahasiswa);
 
         // Kunci 1 Akun = 1 Perangkat Aktif & hapus sesi perangkat lama
         self::bindSingleDeviceSession($request, $mahasiswa);
@@ -431,6 +448,8 @@ class MahasiswaController extends Controller
 
         $mahasiswa->password = Hash::make($request->password);
         $mahasiswa->save();
+
+        self::clearLoginThrottle($request, $mahasiswa);
 
         // Hapus sesi aktivasi sementara & kunci ke perangkat aktif ini
         session()->forget('aktivasi_mahasiswa_id');
