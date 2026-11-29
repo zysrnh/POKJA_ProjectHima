@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'google_drive' => [
+        'webhook_url' => env('GOOGLE_DRIVE_WEBHOOK_URL') ?: env('GOOGLE_SHEET_WEBHOOK_URL'),
+        'proposal_folder_id' => env('GOOGLE_DRIVE_PROPOSAL_FOLDER_ID', '1uZmgtUpO388Hr3KHx-4BkL9QWamSDXYf'),
+        'webhook_secret' => env('GOOGLE_DRIVE_WEBHOOK_SECRET'),
+        'timeout' => (int) env('GOOGLE_DRIVE_TIMEOUT', 45),
+        'share_anyone_view' => filter_var(env('GOOGLE_DRIVE_SHARE_ANYONE_VIEW', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];
