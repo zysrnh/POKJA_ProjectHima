@@ -147,7 +147,7 @@ class ProposalAdminController extends Controller
             'nilai_proposal.min' => 'Nilai proposal minimal 0.',
             'nilai_proposal.max' => 'Nilai proposal maksimal 100.',
             'revisi_file.mimes' => 'File lampiran revisi harus berformat PDF atau DOCX.',
-            'revisi_file.max' => 'Ukuran lampiran revisi maksimal 10 MB.',
+            'revisi_file.max' => 'Ukuran lampiran revisi maksimal 25 MB.',
         ]);
 
         $nilai = isset($validated['nilai_proposal']) && $validated['nilai_proposal'] !== ''

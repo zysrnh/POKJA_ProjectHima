@@ -172,10 +172,10 @@ class MahasiswaKelompokController extends Controller
         ], [
             'judul_proposal.required' => 'Judul proposal wajib diisi.',
             'judul_proposal.max' => 'Judul proposal maksimal 200 karakter.',
-            'catatan_ketua.max' => 'Catatan versi maksimal 500 karakter.',
-            'proposal_file.required' => 'Silakan pilih file draft proposal (PDF atau DOCX).',
+            'catatan_ketua.max' => 'Catatan maksimal 500 karakter.',
+            'proposal_file.required' => 'Silakan pilih file proposal (PDF atau DOCX).',
             'proposal_file.mimes' => 'File proposal harus berformat PDF atau DOCX.',
-            'proposal_file.max' => 'Ukuran file proposal maksimal 10 MB.',
+            'proposal_file.max' => 'Ukuran file proposal maksimal 25 MB.',
         ]);
 
         $result = $workflowService->submitDraft(
@@ -189,17 +189,17 @@ class MahasiswaKelompokController extends Controller
         if (!($result['ok'] ?? false)) {
             return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
                 ->withInput()
-                ->with('error', $result['error'] ?? 'Gagal mengunggah draft proposal.');
+                ->with('error', $result['error'] ?? 'Gagal mengupload proposal.');
         }
 
         /** @var ProposalSubmission $submission */
         $submission = $result['submission'];
-        $driveSuffix = ($result['drive_synced'] ?? false)
-            ? ' & otomatis masuk Google Drive.'
-            : ' (tersimpan di server, sinkronisasi Google Drive tertunda).';
+        $successMessage = $submission->versi > 1
+            ? 'Revisi proposal berhasil diupload!'
+            : 'Proposal berhasil diupload!';
 
         return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
-            ->with('success', "Draft proposal v{$submission->versi} berhasil diunggah{$driveSuffix}");
+            ->with('success', $successMessage);
     }
 
     /**

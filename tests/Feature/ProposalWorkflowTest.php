@@ -207,6 +207,13 @@ class ProposalWorkflowTest extends TestCase
         $this->actingAsMahasiswa($outsider)
             ->get(route('mahasiswa.kelompok.proposal.download', $submission->id))
             ->assertForbidden();
+
+        // Pastikan tampilan mahasiswa simpel tanpa kata teknis Sync Drive dan tombol upload tunggal bersih
+        $this->actingAsMahasiswa($ketua)
+            ->get(route('mahasiswa.dashboard', ['tab' => 'kelompok']))
+            ->assertOk()
+            ->assertSee('PROPOSAL PKM')
+            ->assertDontSee('Sync Drive');
     }
 
     public function test_regular_admin_revision_cycle_until_acc_and_reopen(): void

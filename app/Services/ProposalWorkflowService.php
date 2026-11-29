@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class ProposalWorkflowService
 {
     public const ALLOWED_EXTENSIONS = ['pdf', 'docx'];
-    public const MAX_FILE_KB = 10240;
+    public const MAX_FILE_KB = 25600;
 
     public function __construct(
         private readonly GoogleDriveProposalService $driveService

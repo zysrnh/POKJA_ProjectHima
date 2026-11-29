@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Log;
 
 class GoogleDriveProposalService
 {
-    public const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+    public const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
     public function webhookUrl(): string
     {
@@ -105,7 +105,7 @@ class GoogleDriveProposalService
         }
 
         if ($size > self::MAX_UPLOAD_BYTES) {
-            return $this->uploadError('Ukuran file melebihi batas maksimum pengiriman ke Google Drive (15 MB).');
+            return $this->uploadError('Ukuran file melebihi batas maksimum pengiriman ke Google Drive (25 MB).');
         }
 
         $rawContent = @file_get_contents($absolutePath);

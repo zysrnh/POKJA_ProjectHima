@@ -355,7 +355,7 @@
                                 class="block w-full text-xs font-bold text-gray-800 file:mr-2 file:py-1.5 file:px-3 file:border-2 file:border-black file:bg-amber-300 file:text-black file:text-[10px] file:font-black file:uppercase cursor-pointer"
                             >
                             <span class="block text-[10px] font-semibold text-gray-500 mt-1">
-                                PDF atau DOCX • Maks. 10 MB (otomatis ikut masuk subfolder Google Drive kelompok).
+                                PDF atau DOCX • Maks. 25 MB (otomatis ikut masuk subfolder Google Drive kelompok).
                             </span>
                         </div>
 

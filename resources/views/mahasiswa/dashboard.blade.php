@@ -1977,12 +1977,16 @@
             flushPendingKelompokUpdate();
         }
 
-        // Toggle Inline Form Upload Draft Proposal PKM (Khusus Ketua)
+        // Toggle Form Upload Proposal PKM (Saat status Menunggu Review -> Ganti File / Batal)
         function toggleUploadProposal() {
             const box = document.getElementById('proposal-upload-box');
+            const waitingBox = document.getElementById('proposal-waiting-box');
             if (!box) return;
             const opening = box.classList.contains('hidden');
             box.classList.toggle('hidden');
+            if (waitingBox) {
+                waitingBox.classList.toggle('hidden', opening);
+            }
             if (opening) {
                 replayBoxSnap(box);
             }
@@ -1991,14 +1995,26 @@
 
         function previewProposalFileName(input) {
             const label = document.getElementById('proposal-file-preview-label');
+            const submitBtn = document.getElementById('btn-submit-proposal');
             if (!label) return;
             const file = input?.files && input.files[0];
             if (!file) {
-                label.textContent = 'Otomatis tersimpan ke server dan folder Google Drive panitia.';
+                label.className = 'text-[10px] font-semibold text-gray-600 mt-1';
+                label.textContent = 'Format PDF atau DOCX • Maks. 25 MB';
+                if (submitBtn) submitBtn.disabled = false;
                 return;
             }
-            const mb = (file.size / (1024 * 1024)).toFixed(2);
+            const mbNum = file.size / (1024 * 1024);
+            const mb = mbNum.toFixed(2);
+            if (mbNum > 25) {
+                label.className = 'text-[11px] font-black text-[#CA2C2A] mt-1';
+                label.textContent = `File ${file.name} (${mb} MB) melebihi batas 25 MB! Silakan kompres file terlebih dahulu.`;
+                if (submitBtn) submitBtn.disabled = true;
+                return;
+            }
+            label.className = 'text-[10px] font-bold text-[#15803d] mt-1';
             label.textContent = `File dipilih: ${file.name} (${mb} MB)`;
+            if (submitBtn) submitBtn.disabled = false;
         }
 
         // Salin Link / Kode Undangan Kelompok
@@ -2891,8 +2907,13 @@
                 return true;
             }
 
-            const uploadProposalBox = document.getElementById('proposal-upload-box');
-            if (uploadProposalBox && !uploadProposalBox.classList.contains('hidden')) {
+            const waitingProposalBox = document.getElementById('proposal-waiting-box');
+            if (waitingProposalBox && waitingProposalBox.classList.contains('hidden')) {
+                return true;
+            }
+
+            const proposalCatatan = document.getElementById('proposal-catatan-input');
+            if (proposalCatatan && proposalCatatan.value.trim() !== '') {
                 return true;
             }
 
