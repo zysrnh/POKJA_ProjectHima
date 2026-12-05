@@ -145,10 +145,6 @@ class MahasiswaKelompokController extends Controller
         }
 
         $kelompok = $membership->kelompok;
-        if ((int) $kelompok->ketua_id !== (int) $mahasiswa->id) {
-            return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
-                ->with('error', 'Hanya Ketua Kelompok yang dapat mengunggah atau merevisi draft proposal.');
-        }
 
         if (!$kelompok->canKetuaUploadProposal()) {
             return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])

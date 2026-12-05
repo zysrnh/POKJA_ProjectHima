@@ -292,24 +292,18 @@
                                     <span class="font-semibold text-[#1A467C]">
                                         Proposal sudah dikirim dan sedang diperiksa oleh panitia.
                                     </span>
-                                    @if ($isKetua)
-                                        <button
-                                            type="button"
-                                            onclick="toggleUploadProposal()"
-                                            class="btn-tactile px-2.5 py-1 bg-white hover:bg-gray-100 text-gray-950 border border-black text-[10px] font-black uppercase cursor-pointer"
-                                        >
-                                            Ganti File
-                                        </button>
-                                    @endif
-                                </div>
-                            @elseif (!$isKetua)
-                                <div class="p-3.5 bg-gray-50 border-2 border-black text-xs font-semibold text-gray-700">
-                                    Kelompok belum mengupload proposal. Hanya <strong>Ketua Kelompok</strong> yang dapat mengupload proposal.
+                                    <button
+                                        type="button"
+                                        onclick="toggleUploadProposal()"
+                                        class="btn-tactile px-2.5 py-1 bg-white hover:bg-gray-100 text-gray-950 border border-black text-[10px] font-black uppercase cursor-pointer"
+                                    >
+                                        Ganti File
+                                    </button>
                                 </div>
                             @endif
 
-                            <!-- Form Upload Proposal (Khusus Ketua, 1 Tombol Upload Saja) -->
-                            @if ($isKetua && !$isProposalAcc)
+                            <!-- Form Upload Proposal (Ketua & Anggota, 1 Tombol Upload Saja) -->
+                            @if (!$isProposalAcc)
                                 <div id="proposal-upload-box" class="{{ $autoOpenProposalForm ? '' : 'hidden ' }}box-snap-in bg-gray-50 border-2 border-black p-3.5 sm:p-4">
                                     <form
                                         action="{{ route('mahasiswa.kelompok.proposal.upload') }}"
