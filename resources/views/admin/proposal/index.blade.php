@@ -1,12 +1,13 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Proposal PKM Kelompok')
-@section('header_title', 'Review & ACC Proposal PKM')
+@section('title', 'Progress Proposal PKM')
+@section('header_title', 'Monitoring Progress Proposal')
 
 @section('content')
 @php
     $driveRootFolderId = config('services.google_drive.proposal_folder_id');
     $formatNama = fn ($nama) => \Illuminate\Support\Str::title(\Illuminate\Support\Str::lower(trim((string) $nama)));
+    $totalSudahUpload = (int) $totalMenunggu + (int) $totalRevisi + (int) $totalAcc;
 @endphp
 <div class="space-y-5 sm:space-y-6">
 
@@ -22,10 +23,10 @@
                 </span>
             </div>
             <h3 class="text-sm sm:text-base font-black uppercase tracking-tight text-[#1A467C]">
-                Monitoring Draft, Revisi &amp; ACC Proposal PKM Per Kelompok
+                Monitoring Pengumpulan Progress Proposal Per Kelompok
             </h3>
             <p class="text-xs font-semibold text-gray-600 mt-0.5">
-                Ketua Kelompok mengunggah draft (PDF/DOCX), lalu panitia memberi catatan/file revisi hingga ACC Final.
+                Ketua atau anggota kelompok mengunggah file progress (PDF/DOCX) sebagai bukti pengerjaan proposal (cross-check isi ditangani pemateri).
             </p>
         </div>
 
@@ -45,29 +46,23 @@
     </div>
 
     <!-- Summary Metrics -->
-    <div class="snap-in-2 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <div class="snap-in-2 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <div class="bg-white border-2 border-black p-4 shadow-[4px_4px_0px_0px_#000000]">
             <span class="block text-[10px] font-black uppercase tracking-wider text-[#1A467C]">Total Kelompok</span>
             <span class="block font-mono text-2xl font-black text-gray-950 mt-1">{{ $totalKelompok }}</span>
-            <span class="block text-[11px] font-semibold text-gray-500 mt-0.5">{{ $totalBelumUpload }} belum upload draft</span>
-        </div>
-
-        <div class="bg-sky-50 border-2 border-black p-4 shadow-[4px_4px_0px_0px_#000000]">
-            <span class="block text-[10px] font-black uppercase tracking-wider text-[#1A467C]">Menunggu Review</span>
-            <span class="block font-mono text-2xl font-black text-[#1A467C] mt-1">{{ $totalMenunggu }}</span>
-            <span class="block text-[11px] font-semibold text-gray-600 mt-0.5">Perlu dicek panitia</span>
-        </div>
-
-        <div class="bg-amber-50 border-2 border-black p-4 shadow-[4px_4px_0px_0px_#000000]">
-            <span class="block text-[10px] font-black uppercase tracking-wider text-amber-900">Perlu Revisi</span>
-            <span class="block font-mono text-2xl font-black text-amber-950 mt-1">{{ $totalRevisi }}</span>
-            <span class="block text-[11px] font-semibold text-gray-700 mt-0.5">Menunggu perbaikan ketua</span>
+            <span class="block text-[11px] font-semibold text-gray-500 mt-0.5">Terdaftar di POKJA</span>
         </div>
 
         <div class="bg-green-50 border-2 border-black p-4 shadow-[4px_4px_0px_0px_#000000]">
-            <span class="block text-[10px] font-black uppercase tracking-wider text-[#15803d]">ACC Final</span>
-            <span class="block font-mono text-2xl font-black text-[#15803d] mt-1">{{ $totalAcc }}</span>
-            <span class="block text-[11px] font-semibold text-gray-700 mt-0.5">Proposal disetujui</span>
+            <span class="block text-[10px] font-black uppercase tracking-wider text-[#15803d]">Sudah Mengumpulkan</span>
+            <span class="block font-mono text-2xl font-black text-[#15803d] mt-1">{{ $totalSudahUpload }}</span>
+            <span class="block text-[11px] font-semibold text-gray-700 mt-0.5">Sudah ada bukti progress</span>
+        </div>
+
+        <div class="bg-amber-50 border-2 border-black p-4 shadow-[4px_4px_0px_0px_#000000]">
+            <span class="block text-[10px] font-black uppercase tracking-wider text-amber-900">Belum Mengumpulkan</span>
+            <span class="block font-mono text-2xl font-black text-amber-950 mt-1">{{ $totalBelumUpload }}</span>
+            <span class="block text-[11px] font-semibold text-gray-700 mt-0.5">Belum ada file progress</span>
         </div>
     </div>
 
@@ -90,11 +85,9 @@
                     onchange="this.form.submit()"
                     class="w-full px-3 py-2.5 bg-[#F8FBFE] border-2 border-[#1A467C] text-xs sm:text-sm font-bold text-gray-950 focus:bg-white focus:outline-none cursor-pointer"
                 >
-                    <option value="all" {{ $statusFilter === 'all' ? 'selected' : '' }}>Semua Tahap Status</option>
-                    <option value="menunggu_review" {{ $statusFilter === 'menunggu_review' ? 'selected' : '' }}>Menunggu Review</option>
-                    <option value="perlu_revisi" {{ $statusFilter === 'perlu_revisi' ? 'selected' : '' }}>Perlu Revisi</option>
-                    <option value="acc" {{ $statusFilter === 'acc' ? 'selected' : '' }}>ACC Final</option>
-                    <option value="belum_upload" {{ $statusFilter === 'belum_upload' ? 'selected' : '' }}>Belum Upload</option>
+                    <option value="all" {{ $statusFilter === 'all' ? 'selected' : '' }}>Semua Kelompok</option>
+                    <option value="sudah_upload" {{ $statusFilter === 'sudah_upload' ? 'selected' : '' }}>Sudah Mengumpulkan</option>
+                    <option value="belum_upload" {{ $statusFilter === 'belum_upload' ? 'selected' : '' }}>Belum Mengumpulkan</option>
                 </select>
             </div>
 
@@ -129,9 +122,11 @@
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-1.5 mb-1">
                             <span class="bg-gray-100 border border-black px-2 py-0.5 font-mono text-[10px] font-black">{{ $kelompok->kode_invite }}</span>
-                            <span class="{{ $meta['badge_class'] }} border border-black px-2 py-0.5 text-[10px] font-black uppercase">{{ $meta['label'] }}</span>
                             @if ($latest)
-                                <span class="bg-[#1A467C] text-white border border-black px-2 py-0.5 font-mono text-[10px] font-black">v{{ $latest->versi }}</span>
+                                <span class="bg-green-100 text-green-950 border border-black px-2 py-0.5 text-[10px] font-black uppercase">Sudah Mengumpulkan</span>
+                                <span class="bg-[#1A467C] text-white border border-black px-2 py-0.5 font-mono text-[10px] font-black">{{ $kelompok->proposal_submissions_count }} File</span>
+                            @else
+                                <span class="bg-gray-100 text-gray-700 border border-black px-2 py-0.5 text-[10px] font-black uppercase">Belum Mengumpulkan</span>
                             @endif
                         </div>
                         <h4 class="font-black text-sm uppercase text-gray-950 break-words">{{ $kelompok->nama_kelompok }}</h4>
@@ -139,11 +134,6 @@
                             Ketua: {{ $kelompok->ketua ? $formatNama($kelompok->ketua->nama) : '-' }} ({{ $kelompok->members_count }} Anggota)
                         </p>
                     </div>
-                    @if ((int) ($kelompok->nilai_proposal ?? 0) > 0)
-                        <span class="bg-green-100 border-2 border-black px-2 py-1 font-mono text-xs font-black text-green-950 shrink-0">
-                            {{ (int) $kelompok->nilai_proposal }}
-                        </span>
-                    @endif
                 </div>
 
                 <div class="p-2.5 bg-gray-50 border border-black text-xs">
@@ -156,7 +146,7 @@
                         href="{{ route('admin.proposal.show', $kelompok->id) }}"
                         class="btn-smooth flex-1 text-center px-3 py-2 bg-[#2A82C6] hover:bg-[#1A467C] text-white border-2 border-black text-xs font-black uppercase shadow-[2px_2px_0px_0px_#000000]"
                     >
-                        Detail &amp; Review ({{ $kelompok->proposal_submissions_count }} Draft)
+                        Detail File ({{ $kelompok->proposal_submissions_count }} File)
                     </a>
                     @if ($latest && $latest->drive_url)
                         <a
@@ -187,9 +177,7 @@
                         <th class="px-4 py-3.5 w-12 text-center">#</th>
                         <th class="px-4 py-3.5">Kelompok &amp; Ketua</th>
                         <th class="px-4 py-3.5">Judul Proposal</th>
-                        <th class="px-4 py-3.5 text-center">Versi / Log</th>
-                        <th class="px-4 py-3.5 text-center">Status</th>
-                        <th class="px-4 py-3.5 text-center">Nilai</th>
+                        <th class="px-4 py-3.5 text-center">Bukti Progress</th>
                         <th class="px-4 py-3.5 text-center">Google Drive</th>
                         <th class="px-4 py-3.5 text-right">Aksi</th>
                     </tr>
@@ -197,7 +185,6 @@
                 <tbody class="divide-y-2 divide-gray-200 text-xs">
                     @forelse ($kelompoks as $index => $kelompok)
                         @php
-                            $meta = \App\Models\Kelompok::proposalStatusMeta($kelompok->normalizedProposalStatus());
                             $latest = $kelompok->latestProposalSubmission;
                         @endphp
                         <tr class="hover:bg-blue-50/40 transition">
@@ -223,23 +210,17 @@
                             </td>
                             <td class="px-4 py-3.5 text-center whitespace-nowrap">
                                 @if ($latest)
-                                    <span class="inline-block bg-[#1A467C] text-white border border-black px-2 py-0.5 font-mono text-[11px] font-black">
-                                        v{{ $latest->versi }}
+                                    <span class="inline-block bg-green-100 text-green-950 border border-black px-2 py-0.5 text-[10px] font-black uppercase">
+                                        Sudah Mengumpulkan
                                     </span>
-                                    <div class="text-[10px] font-semibold text-gray-600 mt-1">
-                                        {{ $kelompok->proposal_reviews_count }}x review
+                                    <div class="text-[10px] font-mono font-bold text-[#1A467C] mt-1">
+                                        {{ $kelompok->proposal_submissions_count }} File (#{{ $latest->versi }})
                                     </div>
                                 @else
-                                    <span class="text-[11px] font-semibold text-gray-400">Belum ada</span>
+                                    <span class="inline-block bg-gray-100 text-gray-600 border border-black px-2 py-0.5 text-[10px] font-black uppercase">
+                                        Belum Mengumpulkan
+                                    </span>
                                 @endif
-                            </td>
-                            <td class="px-4 py-3.5 text-center whitespace-nowrap">
-                                <span class="inline-block {{ $meta['badge_class'] }} border border-black px-2.5 py-1 text-[10px] font-black uppercase">
-                                    {{ $meta['label'] }}
-                                </span>
-                            </td>
-                            <td class="px-4 py-3.5 text-center font-mono font-black text-sm">
-                                {{ (int) ($kelompok->nilai_proposal ?? 0) > 0 ? (int) $kelompok->nilai_proposal : '-' }}
                             </td>
                             <td class="px-4 py-3.5 text-center whitespace-nowrap">
                                 @if ($latest && $latest->drive_url)
@@ -264,13 +245,13 @@
                                     href="{{ route('admin.proposal.show', $kelompok->id) }}"
                                     class="btn-smooth inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2A82C6] hover:bg-[#1A467C] text-white border-2 border-black text-[11px] font-black uppercase shadow-[2px_2px_0px_0px_#000000]"
                                 >
-                                    Review / Detail
+                                    Detail File
                                 </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-10 text-center text-gray-600 font-bold">
+                            <td colspan="6" class="px-6 py-10 text-center text-gray-600 font-bold">
                                 Tidak ada kelompok yang cocok dengan pencarian/filter saat ini.
                             </td>
                         </tr>

@@ -47,6 +47,12 @@ class ProposalAdminController extends Controller
                     ->orWhere('status_proposal', '')
                     ->orWhere('status_proposal', Kelompok::PROPOSAL_STATUS_BELUM);
             });
+        } elseif ($statusFilter === 'sudah_upload') {
+            $query->whereIn('status_proposal', [
+                Kelompok::PROPOSAL_STATUS_MENUNGGU,
+                Kelompok::PROPOSAL_STATUS_REVISI,
+                Kelompok::PROPOSAL_STATUS_ACC,
+            ]);
         } elseif (in_array($statusFilter, [
             Kelompok::PROPOSAL_STATUS_MENUNGGU,
             Kelompok::PROPOSAL_STATUS_REVISI,

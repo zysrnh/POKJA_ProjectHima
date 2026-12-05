@@ -146,11 +146,6 @@ class MahasiswaKelompokController extends Controller
 
         $kelompok = $membership->kelompok;
 
-        if (!$kelompok->canKetuaUploadProposal()) {
-            return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
-                ->with('error', 'Proposal kelompok sudah berstatus ACC Final dan terkunci. Hubungi panitia jika perlu membuka revisi ulang.');
-        }
-
         $request->merge([
             'judul_proposal' => trim(strip_tags((string) $request->input('judul_proposal', ''))),
             'catatan_ketua' => trim(strip_tags((string) $request->input('catatan_ketua', ''))),
@@ -190,12 +185,9 @@ class MahasiswaKelompokController extends Controller
 
         /** @var ProposalSubmission $submission */
         $submission = $result['submission'];
-        $successMessage = $submission->versi > 1
-            ? 'Revisi proposal berhasil diupload!'
-            : 'Proposal berhasil diupload!';
 
         return redirect()->route('mahasiswa.dashboard', ['tab' => 'kelompok'])
-            ->with('success', $successMessage);
+            ->with('success', 'Progress proposal berhasil dikumpulkan!');
     }
 
     /**

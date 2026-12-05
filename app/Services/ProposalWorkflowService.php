@@ -91,14 +91,6 @@ class ProposalWorkflowService
         string $judulProposal,
         ?string $catatanKetua = null
     ): array {
-        $preCheckKelompok = Kelompok::findOrFail($kelompok->id);
-        if (!$preCheckKelompok->canKetuaUploadProposal()) {
-            return [
-                'ok' => false,
-                'error' => 'Proposal sudah berstatus ACC Final dan terkunci. Hubungi panitia jika perlu membuka revisi ulang.',
-            ];
-        }
-
         $nextDraftNumber = ((int) ProposalSubmission::where('kelompok_id', $kelompok->id)->max('versi')) + 1;
         $filePrefix = Str::slug($kelompok->kode_invite, '_') . '_v' . $nextDraftNumber;
         $stored = $this->storeValidatedProposalFile($file, $kelompok->id, $filePrefix);
@@ -108,9 +100,6 @@ class ProposalWorkflowService
 
         $submission = DB::transaction(function () use ($kelompok, $ketua, $stored, $judulProposal, $catatanKetua) {
             $lockedKelompok = Kelompok::where('id', $kelompok->id)->lockForUpdate()->firstOrFail();
-            if (!$lockedKelompok->canKetuaUploadProposal()) {
-                return null;
-            }
 
             $versi = ((int) ProposalSubmission::where('kelompok_id', $lockedKelompok->id)->max('versi')) + 1;
 
